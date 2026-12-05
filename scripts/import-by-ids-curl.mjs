@@ -85,7 +85,11 @@ function yamlEscape(s) {
 const args = process.argv.slice(2);
 const featuredIdx = args.indexOf('--featured');
 const featuredId = featuredIdx >= 0 ? args[featuredIdx + 1] : null;
-const filtered = args.filter((a, i) => a !== '--featured' && i !== featuredIdx + 1);
+const filtered = args.filter((a, i) => {
+	if (a === '--featured') return false;
+	if (featuredIdx >= 0 && i === featuredIdx + 1) return false;
+	return true;
+});
 const [date, ...ids] = filtered;
 
 for (const id of ids) {
