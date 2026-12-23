@@ -113,6 +113,42 @@ async function parseFeed() {
 	return out;
 }
 
+function publishedAtFromHtml(html) {
+	return (
+		html.match(/property="article:published_time"\s+content="([^"]+)"/)?.[1] ||
+		html.match(/datetime="([^"]+)"/)?.[1] ||
+		''
+	);
+}
+
+async function scanNodeRange(startId, endId, targetDates) {
+	const out = [];
+	for (let id = startId; id <= endId; id++) {
+		const link = `https://www.blognone.com/node/${id}`;
+		try {
+			const html = await fetchHtml(link);
+			if (/user\/sponsored/i.test(html) && /href="https:\/\/www.blognone.com\/user\/sponsored"/.test(html)) {
+				continue;
+			}
+			const published = publishedAtFromHtml(html);
+			if (!published) continue;
+			const date = bangkokDate(published);
+			if (!targetDates.has(date)) continue;
+			const title = decodeEntities(
+				html.match(/property="og:title"\s+content="([^"]+)"/)?.[1] || '',
+			);
+			if (!title) continue;
+			out.push({ title, link, date, nodeId: String(id), html });
+		} catch (e) {
+			if (!String(e.message).includes('HTTP 404')) {
+				console.warn(`  skip node ${id}: ${e.message}`);
+			}
+		}
+		await new Promise((r) => setTimeout(r, 80));
+	}
+	return out;
+}
+
 function extractBlognone(html) {
 	const title = decodeEntities(
 		html.match(/property="og:title"\s+content="([^"]+)"/)?.[1] || '',
@@ -160,6 +196,31 @@ for (const item of feed) {
 	byDate.get(item.date).push(item);
 }
 
+const missingDates = [...targetDates].filter((date) => !byDate.has(date)).sort();
+if (missingDates.length) {
+	const feedIds = feed.map((item) => Number(item.nodeId)).filter(Boolean);
+	let maxId = Math.max(152318, ...feedIds);
+	for (let id = maxId + 1; id <= maxId + 30; id++) {
+		try {
+			await fetchHtml(`https://www.blognone.com/node/${id}`);
+			maxId = id;
+		} catch {
+			break;
+		}
+	}
+	const minId = 152318;
+	console.log(
+		`Feed missing ${missingDates.length} dates; scanning Blognone nodes ${minId}-${maxId}`,
+	);
+	const scanned = await scanNodeRange(minId, maxId, targetDates);
+	for (const item of scanned) {
+		if (!byDate.has(item.date)) byDate.set(item.date, []);
+		if (!byDate.get(item.date).some((existing) => existing.nodeId === item.nodeId)) {
+			byDate.get(item.date).push(item);
+		}
+	}
+}
+
 let added = 0;
 for (const date of [...targetDates].sort()) {
 	if (await dayHasIt(date)) {
@@ -174,7 +235,7 @@ for (const date of [...targetDates].sort()) {
 	const pick =
 		items.find((i) => !/เปิดรับสมัคร|Award|ส่อง \d+ จุด/i.test(i.title)) || items[0];
 	try {
-		const html = await fetchHtml(pick.link);
+		const html = pick.html || (await fetchHtml(pick.link));
 		const meta = extractBlognone(html);
 		const title = meta.title || pick.title;
 		const paragraphs = meta.paragraphs.length
