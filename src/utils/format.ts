@@ -1,10 +1,3 @@
-const thaiDateFormatter = new Intl.DateTimeFormat('th-TH', {
-	weekday: 'long',
-	day: 'numeric',
-	month: 'long',
-	year: 'numeric',
-});
-
 const bangkokThaiDateFormatter = new Intl.DateTimeFormat('th-TH', {
 	timeZone: 'Asia/Bangkok',
 	weekday: 'long',
@@ -14,13 +7,14 @@ const bangkokThaiDateFormatter = new Intl.DateTimeFormat('th-TH', {
 });
 
 const thaiShortDateFormatter = new Intl.DateTimeFormat('th-TH', {
+	timeZone: 'Asia/Bangkok',
 	day: 'numeric',
 	month: 'short',
 	year: 'numeric',
 });
 
 export function formatThaiDate(date: Date): string {
-	return thaiDateFormatter.format(date);
+	return bangkokThaiDateFormatter.format(date);
 }
 
 /** วันที่ภาษาไทยตามปฏิทิน Asia/Bangkok — ใช้ masthead / วันที่ปัจจุบัน */
@@ -58,4 +52,22 @@ export function isSameCalendarDay(
 	timeZone = 'Asia/Bangkok',
 ): boolean {
 	return getCalendarDateKey(a, timeZone) === getCalendarDateKey(b, timeZone);
+}
+
+/**
+ * Frontmatter `publishedAt: YYYY-MM-DD` is coerced to UTC midnight.
+ * Compare those values by the stored calendar date so a UTC build host
+ * cannot shift the edition day.
+ */
+export function getNewsDateKey(date: Date, timeZone = 'Asia/Bangkok'): string {
+	if (
+		date.getUTCHours() === 0 &&
+		date.getUTCMinutes() === 0 &&
+		date.getUTCSeconds() === 0 &&
+		date.getUTCMilliseconds() === 0
+	) {
+		return date.toISOString().slice(0, 10);
+	}
+
+	return getCalendarDateKey(date, timeZone);
 }

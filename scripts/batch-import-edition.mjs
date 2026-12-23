@@ -24,6 +24,11 @@ const CATEGORY_MAP = {
 	ต่างประเทศ: 'การเมือง',
 	อาชญากรรม: 'การเมือง',
 	สิ่งแวดล้อม: 'เศรษฐกิจ',
+	ภัยพิบัติ: 'เศรษฐกิจ',
+	พระราชสำนัก: 'การเมือง',
+	วิทยาศาสตร์เทคโนโลยี: 'ไอที/เทคโนโลยี',
+	'ศิลปะ-บันเทิง': 'บันเทิง',
+	ไลฟ์สไตล์: 'บันเทิง',
 };
 
 const TARGET_CATEGORIES = [
@@ -99,6 +104,19 @@ function extractMeta(html) {
 }
 
 function extractCategory(html) {
+	for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+		try {
+			const data = JSON.parse(m[1]);
+			const section = data.articleSection || data.itemListElement?.at(-1)?.name;
+			if (section && section !== 'ข่าว') {
+				const raw = String(section).replace(/\/เทคโนโลยี/, '');
+				return CATEGORY_MAP[raw] || CATEGORY_MAP[section] || 'การเมือง';
+			}
+		} catch {
+			/* ignore invalid JSON-LD */
+		}
+	}
+
 	const cats = [...html.matchAll(/>(การเมือง|เศรษฐกิจ|กีฬา|บันเทิง|ภูมิภาค|สังคม|ต่างประเทศ|อาชญากรรม|สิ่งแวดล้อม|ยานยนต์|หวยไทย|ไอที[^<]*)</g)];
 	if (!cats.length) return 'การเมือง';
 	const raw = cats[0][1].replace(/\/เทคโนโลยี/, '');

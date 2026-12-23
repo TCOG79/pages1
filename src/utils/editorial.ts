@@ -1,6 +1,6 @@
 import type { CollectionEntry } from 'astro:content';
 import { NEWS_CATEGORIES, type NewsCategory } from '../config/categories';
-import { isSameCalendarDay } from './format';
+import { getCalendarDateKey, getNewsDateKey } from './format';
 
 export type EditionResult = {
 	articles: CollectionEntry<'news'>[];
@@ -8,19 +8,55 @@ export type EditionResult = {
 	isToday: boolean;
 };
 
-/** ข่าวฉบับวัน — หน้าแรกแสดงเฉพาะข่าวที่ publishedAt ตรงวันอ้างอิง (Asia/Bangkok) */
+function articlesForDateKey(
+	allNews: CollectionEntry<'news'>[],
+	dateKey: string,
+): CollectionEntry<'news'>[] {
+	return allNews.filter((article) => getNewsDateKey(article.data.publishedAt) === dateKey);
+}
+
+function latestNewsDateKey(allNews: CollectionEntry<'news'>[]): string | undefined {
+	let latest: string | undefined;
+	for (const article of allNews) {
+		const key = getNewsDateKey(article.data.publishedAt);
+		if (!latest || key > latest) latest = key;
+	}
+	return latest;
+}
+
+function dateFromKey(dateKey: string): Date {
+	return new Date(`${dateKey}T12:00:00+07:00`);
+}
+
+/** ข่าวฉบับวัน — ใช้ข่าววันนี้ (Asia/Bangkok) ถ้ามี ไม่เช่นนั้นใช้ฉบับล่าสุดที่มีในระบบ */
 export function getEditionArticles(
 	allNews: CollectionEntry<'news'>[],
 	referenceDate = new Date(),
 ): EditionResult {
-	const todayArticles = allNews.filter((article) =>
-		isSameCalendarDay(article.data.publishedAt, referenceDate),
-	);
+	if (allNews.length === 0) {
+		return { articles: [], editionDate: referenceDate, isToday: false };
+	}
+
+	const todayKey = getCalendarDateKey(referenceDate);
+	const todayArticles = articlesForDateKey(allNews, todayKey);
+
+	if (todayArticles.length > 0) {
+		return {
+			articles: todayArticles,
+			editionDate: dateFromKey(todayKey),
+			isToday: true,
+		};
+	}
+
+	const latestDateKey = latestNewsDateKey(allNews);
+	if (!latestDateKey) {
+		return { articles: [], editionDate: referenceDate, isToday: false };
+	}
 
 	return {
-		articles: todayArticles,
-		editionDate: referenceDate,
-		isToday: todayArticles.length > 0,
+		articles: articlesForDateKey(allNews, latestDateKey),
+		editionDate: dateFromKey(latestDateKey),
+		isToday: false,
 	};
 }
 

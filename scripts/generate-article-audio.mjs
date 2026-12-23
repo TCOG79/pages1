@@ -132,6 +132,7 @@ async function main() {
 	let generated = 0;
 	let skipped = 0;
 	let failed = 0;
+	let consecutiveForbidden = 0;
 
 	for (const filePath of targets) {
 		const articleId = relative(NEWS_DIR, filePath).replace(/\\/g, '/').replace(/\.md$/, '');
@@ -175,10 +176,23 @@ async function main() {
 			const sizeKb = Math.round((await stat(outPath)).size / 1024);
 			console.log(`OK ${articleId} (${sizeKb} KB)`);
 			generated += 1;
+			consecutiveForbidden = 0;
 			await sleep(REQUEST_DELAY_MS);
 		} catch (error) {
-			console.error(`FAIL ${articleId}:`, error instanceof Error ? error.message : error);
+			const message = error instanceof Error ? error.message : String(error);
+			console.error(`FAIL ${articleId}:`, message);
 			failed += 1;
+			if (/\b403\b/.test(message)) {
+				consecutiveForbidden += 1;
+				if (consecutiveForbidden >= 3) {
+					console.warn(
+						'Edge TTS returned 403 repeatedly; skipping remaining audio generation.',
+					);
+					break;
+				}
+			} else {
+				consecutiveForbidden = 0;
+			}
 		}
 	}
 
