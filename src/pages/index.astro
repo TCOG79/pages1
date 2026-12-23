@@ -10,7 +10,7 @@ import Divider from '../components/Divider.astro';
 import { NEWS_CATEGORIES_LABEL } from '../config/categories';
 import { SITE_NAME, SITE_URL } from '../config/site';
 import { getEditionArticles, pickCategoryHighlights } from '../utils/editorial';
-import { formatThaiDate } from '../utils/format';
+import { formatThaiDateBangkok } from '../utils/format';
 import { absoluteUrl } from '../utils/seo';
 
 const jsonLd = [
@@ -34,7 +34,7 @@ const allNews = (await getCollection('news')).sort(
 	(a, b) => b.data.publishedAt.getTime() - a.data.publishedAt.getTime(),
 );
 
-const { articles: editionNews, editionDate } = getEditionArticles(allNews);
+const { articles: editionNews, editionDate, isToday } = getEditionArticles(allNews);
 
 const featured = editionNews.find((article) => article.data.featured);
 const leadStory = featured ?? editionNews[0];
@@ -78,13 +78,20 @@ const mainArticles = editionNews.filter((article) => !usedIds.has(article.id));
 					</div>
 				) : editionNews.length === 0 ? (
 					<div class="front-page__empty">
-						<p>ยังไม่มีข่าวประจำวันนี้ ({formatThaiDate(editionDate)})</p>
+						<p>ยังไม่มีข่าวประจำวันนี้ ({formatThaiDateBangkok(editionDate)})</p>
 						<p>
 							<a href="/archive/">ดูคลังข่าวย้อนหลัง</a>
 						</p>
 					</div>
 				) : (
 					<>
+						{
+							!isToday && (
+								<p class="front-page__edition-note">
+									ยังไม่มีข่าวประจำวันนี้ — แสดงข่าวล่าสุดวันที่ {formatThaiDateBangkok(editionDate)}
+								</p>
+							)
+						}
 						<div class="front-page__top">
 							<LeadStory article={leadStory} />
 							{
